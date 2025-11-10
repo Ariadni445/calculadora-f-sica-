@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Consumo de Energia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* slate-50 */
+            color: #1e293b; /* slate-900 */
+        }
+        /* Efeito de underline animado para navegação */
+        .nav-link {
+            position: relative;
+            transition: color 0.3s ease;
+            padding-bottom: 6px;
+        }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            width: 0;
+            height: 2px;
+            background-color: #ffffff; /* branco para o header */
+            transition: width 0.3s ease;
+        }
+        .nav-link:hover::after,
+        .nav-link.active::after {
+            width: 100%;
+        }
+        .nav-link.active {
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        .modal {
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal-content {
+            transition: transform 0.3s ease;
+        }
+        .btn-primary {
+            background-color: #2563eb;
+            color: white;
+            transition: background-color 0.3s, transform 0.2s;
+        }
+        .btn-primary:hover {
+            background-color: #1d4ed8;
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background-color: #64748b;
+            color: white;
+            transition: background-color 0.3s, transform 0.2s;
+        }
+        .btn-secondary:hover {
+            background-color: #475569;
+            transform: translateY(-1px);
+        }
+        .btn-danger {
+            background-color: #dc2626;
+            color: white;
+            transition: background-color 0.3s, transform 0.2s;
+        }
+        .btn-danger:hover {
+            background-color: #b91c1c;
+            transform: translateY(-1px);
+        }
+        
+        /* Estilos para a Planta Baixa (mantidos) */
+        .floor-plan-grid {
+            display: grid;
+            grid-template-columns: repeat(14, 1fr);
+            grid-template-rows: repeat(10, 1fr);
+            aspect-ratio: 18 / 10;
+            max-width: 900px;
+            margin: auto;
+            gap: 5px;
+            background: #475569;
+            padding: 5px;
+            border: 5px solid #475569;
+            border-radius: 0.5rem;
+        }
+        .room {
+            background-color: #f8fafc;
+            border: 1px solid #94a3b8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            color: #1e293b;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            padding: 4px;
+            text-align: center;
+            border-radius: 2px;
+        }
+        .room:hover {
+            background-color: #e0f2fe;
+            border-color: #3b82f6;
+            transform: scale(1.02);
+            z-index: 10;
+        }
+        .sala { grid-area: 1 / 1 / 11 / 6; }
+        .cozinha { grid-area: 1 / 6 / 5 / 9; }
+        .lavanderia { grid-area: 1 / 9 / 3 / 11; }
+        .banheiro { grid-area: 3 / 9 / 5 / 11; }
+        .quarto-1 { grid-area: 5 / 6 / 11 / 9; }
+        .quarto-3 { grid-area: 1 / 11 / 6 / 15; }
+        .quarto-2 { grid-area: 6 / 9 / 11 / 15; }
+        
+        /* Estilo para Cards */
+        .card {
+            background-color: white;
+            border-radius: 1rem;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Efeito de brilho no texto da estimativa */
+        .glow-text {
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+        }
+
+        /* ESTILO PARA SCROLLBAR CUSTOMIZADA NO MODAL */
+        #appliance-list::-webkit-scrollbar {
+            width: 8px;
+        }
+        #appliance-list::-webkit-scrollbar-track {
+            background: #f1f5f9; /* slate-100 */
+            border-radius: 10px;
+        }
+        #appliance-list::-webkit-scrollbar-thumb {
+            background-color: #94a3b8; /* slate-400 */
+            border-radius: 10px;
+            border: 2px solid #f1f5f9; /* slate-100 */
+        }
+        #appliance-list::-webkit-scrollbar-thumb:hover {
+            background-color: #64748b; /* slate-500 */
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <header class="bg-gradient-to-r from-blue-600 to-sky-600 backdrop-blur-lg border-b border-blue-700 sticky top-0 z-40">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex-shrink-0 flex items-center space-x-3">
+                    <div class="bg-white text-blue-600 rounded-full p-2 shadow-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                    </div>
+                    <h1 class="text-2xl font-bold text-white tracking-tight">EnergiCalc</h1>
+                </div>
+                <nav class="hidden md:flex md:space-x-8">
+                    <a href="#" class="nav-link text-white/90 hover:text-white font-medium" onclick="showPage('dashboard')">Dashboard</a>
+                    <a href="#" class="nav-link text-white/90 hover:text-white font-medium" onclick="showPage('planta')">Planta da Casa</a>
+                    <a href="#" class="nav-link text-white/90 hover:text-white font-medium" onclick="showPage('dicas')">Dicas de Economia</a>
+                    <a href="#" class="nav-link text-white/90 hover:text-white font-medium" onclick="showPage('matrizes')">Matrizes Energéticas</a>
+                </nav>
+                <div class="md:hidden">
+                    <select id="mobile-nav" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50" onchange="showPage(this.value)">
+                        <option value="dashboard">Dashboard</option>
+                        <option value="planta">Planta da Casa</option>
+                        <option value="dicas">Dicas de Economia</option>
+                        <option value="matrizes">Matrizes Energéticas</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <div id="dashboard-page">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 card p-6 flex flex-col">
+                    <div class="flex items-center space-x-3 mb-4 pb-4 border-b border-slate-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        </svg>
+                        <h2 class="text-2xl font-bold text-slate-800 tracking-tight">Estimativa de Consumo</h2>
+                    </div>
+                    <div class="flex-grow flex items-center justify-center text-center">
+                        <div class="bg-gradient-to-br from-emerald-400 to-blue-500 p-8 rounded-xl text-white w-full max-w-md shadow-lg">
+                            <h3 class="text-xl font-semibold opacity-90">Consumo Diário Total</h3>
+                            <p id="total-kwh" class="text-5xl font-extrabold mt-2 tracking-tight glow-text">0.000 kWh</p>
+                            <p id="total-reais" class="text-3xl font-semibold text-white/90 mt-1 glow-text">R$ 0.00</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card p-6">
+                    <div class="flex items-center space-x-3 mb-4 pb-4 border-b border-slate-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+                        </svg>
+                        <h2 class="text-2xl font-bold text-slate-800 tracking-tight">Bandeira Tarifária</h2>
+                    </div>
+                    <div class="flex flex-col space-y-4">
+                        <label for="bandeira" class="font-medium text-slate-700">Selecione a bandeira da sua região:</label>
+                        <select id="bandeira" name="bandeira" class="w-full p-2 border border-slate-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <option value="verde">Verde (sem acréscimo)</option>
+                            <option value="amarela">Amarela (+ R$ 0,01885 / kWh)</option>
+                            <option value="vermelha1">Vermelha - Patamar 1 (+ R$ 0,03971 / kWh)</option>
+                            <option value="vermelha2">Vermelha - Patamar 2 (+ R$ 0,09492 / kWh)</option>
+                        </select>
+                        <p class="text-sm text-slate-500">O valor base do kWh pode variar. Use a sua conta de luz para um cálculo mais preciso.</p>
+                        <div class="flex items-center space-x-2">
+                            <label for="tarifa-base" class="font-medium text-sm text-slate-700">Tarifa Base (R$/kWh):</label>
+                            <input type="number" id="tarifa-base" value="0.75" step="0.01" class="w-full p-2 border border-slate-300 rounded-md shadow-sm">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="planta-page" class="hidden">
+            <h2 class="text-2xl font-bold mb-6 text-center text-slate-800">Planta Baixa Interativa</h2>
+             <p class="text-center text-slate-600 mb-8">Clique em um cômodo para adicionar ou editar os eletrodomésticos.</p>
+            <div class="floor-plan-grid">
+                <div class="room sala" onclick="openModal('Sala')">
+                    <span>Sala</span>
+                    <span class="text-sm font-normal text-blue-600 mt-1" id="consumo-sala">0.000 kWh/dia</span>
+                </div>
+                <div class="room cozinha" onclick="openModal('Cozinha')">
+                    <span>Cozinha</span>
+                    <span class="text-sm font-normal text-blue-600 mt-1" id="consumo-cozinha">0.000 kWh/dia</span>
+                </div>
+                <div class="room lavanderia" onclick="openModal('Lavanderia')">
+                    <span>Lavanderia</span>
+                    <span class="text-sm font-normal text-blue-600 mt-1" id="consumo-lavanderia">0.000 kWh/dia</span>
+                </div>
+                 <div class="room banheiro" onclick="openModal('Banheiro')">
+                    <span>Banheiro</span>
+                    <span class="text-sm font-normal text-blue-600 mt-1" id="consumo-banheiro">0.000 kWh/dia</span>
+                </div>
+                <div class="room quarto-1" onclick="openModal('Quarto 1')">
+                    <span>Quarto 1</span>
+                    <span class="text-sm font-normal text-blue-600 mt-1" id="consumo-quarto-1">0.000 kWh/dia</span>
+                </div>
+                <div class="room quarto-3" onclick="openModal('Quarto 3', 'Quarto 3 (Suíte)')">
+                    <span>Quarto 3 (Suíte)</span>
+                    <span class="text-sm font-normal text-blue-600 mt-1" id="consumo-quarto-3">0.000 kWh/dia</span>
+                </div>
+                <div class="room quarto-2" onclick="openModal('Quarto 2')">
+                    <span>Quarto 2</span>
+                    <span class="text-sm font-normal text-blue-600 mt-1" id="consumo-quarto-2">0.000 kWh/dia</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="dicas-page" class="hidden">
+            <div class="max-w-4xl mx-auto">
+                <h2 class="text-3xl font-bold mb-8 text-center text-slate-800">Dicas para Economizar Energia</h2>
+                <div class="space-y-4">
+                    <div class="flex items-start space-x-4 p-5 rounded-xl bg-white border border-slate-200 shadow-md transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="flex-shrink-0 text-white bg-sky-500 rounded-full p-3 shadow-md"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg></div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-800 mb-1">Iluminação Eficiente</h3>
+                            <p class="text-slate-600 text-sm leading-relaxed">Use cores claras em paredes e tetos para refletir a luz natural. Troque lâmpadas incandescentes por LED, que são até 80% mais econômicas.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start space-x-4 p-5 rounded-xl bg-white border border-slate-200 shadow-md transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="flex-shrink-0 text-white bg-amber-500 rounded-full p-3 shadow-md"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" /></svg></div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-800 mb-1">Aparelhos em Stand-by</h3>
+                            <p class="text-slate-600 text-sm leading-relaxed">Desligue os aparelhos da tomada quando não estiverem em uso. O modo stand-by pode representar até 12% do consumo de energia de uma casa.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start space-x-4 p-5 rounded-xl bg-white border border-slate-200 shadow-md transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="flex-shrink-0 text-white bg-red-500 rounded-full p-3 shadow-md"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9m-3.75 3.75a.75.75 0 100-1.5.75.75 0 000 1.5zm3.75 0a.75.75 0 100-1.5.75.75 0 000 1.5zm3.75 0a.75.75 0 100-1.5.75.75 0 000 1.5z" /></svg></div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-800 mb-1">Uso Consciente do Chuveiro Elétrico</h3>
+                            <p class="text-slate-600 text-sm leading-relaxed">Tome banhos mais curtos e, em dias quentes, mude a chave do chuveiro para a posição "verão". O chuveiro elétrico é um dos maiores vilões da conta de luz.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start space-x-4 p-5 rounded-xl bg-white border border-slate-200 shadow-md transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="flex-shrink-0 text-white bg-blue-500 rounded-full p-3 shadow-md"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 10h18M7 6v2" /></svg></div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-800 mb-1">Geladeira e Freezer</h3>
+                            <p class="text-slate-600 text-sm leading-relaxed">Verifique a borracha de vedação da porta. Não abra desnecessariamente e não guarde alimentos quentes. Mantenha o aparelho longe do fogão.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start space-x-4 p-5 rounded-xl bg-white border border-slate-200 shadow-md transition-all hover:shadow-lg hover:-translate-y-1">
+                        <div class="flex-shrink-0 text-white bg-emerald-500 rounded-full p-3 shadow-md"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v16.5h16.5V3.75H3.75z" /><circle cx="12" cy="12" r="3.75" /><path d="M16.5 6.75h-1.5" /></svg></div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-800 mb-1">Máquina de Lavar e Ferro de Passar</h3>
+                            <p class="text-slate-600 text-sm leading-relaxed">Acumule uma grande quantidade de roupas para lavar e passar de uma só vez. Assim, você otimiza o uso desses aparelhos e economiza energia.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="matrizes-page" class="hidden">
+            <div class="card p-8 max-w-6xl mx-auto">
+                <h2 class="text-3xl font-bold mb-4 text-center text-slate-800">Matriz Elétrica vs. Matriz Energética (2025)</h2>
+                <p class="text-center text-lg text-slate-600 mb-8">Entenda a diferença entre as fontes que geram nossa eletricidade e as que movem o país.</p>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
+                    <div>
+                        <h3 class="text-2xl font-semibold text-blue-700 mb-3 text-center">Matriz Elétrica Brasileira</h3>
+                        <p class="text-slate-700 mb-4 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            A Matriz Elétrica representa o conjunto de fontes utilizadas <strong>exclusivamente para a geração de energia elétrica</strong>. No Brasil, ela é majoritariamente renovável, com grande destaque para as usinas hidrelétricas.
+                        </p>
+                        <canvas id="matrizEletricaChart"></canvas>
+                    </div>
+                    <div>
+                        <h3 class="text-2xl font-semibold text-orange-700 mb-3 text-center">Matriz Energética Brasileira</h3>
+                        <p class="text-slate-700 mb-4 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            A Matriz Energética é mais abrangente. Ela engloba <strong>todas as fontes de energia</strong> usadas no país, não apenas para gerar eletricidade, mas também para alimentar os transportes, as indústrias e as residências.
+                        </p>
+                        <canvas id="matrizEnergeticaChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="appliance-modal" class="modal fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 invisible opacity-0 z-50">
+        <div class="modal-content bg-white w-full max-w-xl rounded-xl shadow-2xl transform scale-95 border-t-4 border-blue-600">
+            <div class="flex justify-between items-center px-6 py-4 border-b border-slate-200">
+                <h3 class="text-xl font-bold text-slate-800 tracking-tight" id="modal-title">Cômodo</h3>
+                <button onclick="closeModal()" class="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-4">
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                     <h4 class="font-semibold text-base mb-3 text-slate-700" id="form-title">Adicionar Novo Aparelho</h4>
+                     <form id="appliance-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <input type="hidden" id="editing-index">
+                        <div>
+                            <label for="appliance-name" class="block text-sm font-medium text-slate-700">Nome do Aparelho</label>
+                            <input type="text" id="appliance-name" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-500/50" placeholder="Ex: Geladeira">
+                        </div>
+                        <div>
+                            <label for="appliance-power" class="block text-sm font-medium text-slate-700">Potência (Watts)</label>
+                            <input type="number" id="appliance-power" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-500/50" placeholder="Ex: 150">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="appliance-time" class="block text-sm font-medium text-slate-700">Tempo de uso por dia</label>
+                            <div class="mt-1 flex space-x-2">
+                                <input type="number" id="appliance-time" step="any" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-500/50" placeholder="Ex: 1.5 ou 90">
+                                <select id="appliance-unit" class="block w-auto rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-500/50">
+                                    <option value="horas">Horas</option>
+                                    <option value="minutos">Minutos</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="sm:col-span-2 bg-gradient-to-r from-blue-50 to-sky-50 p-3 rounded-lg text-center border border-blue-100">
+                            <p class="text-xs font-medium text-slate-700">Consumo Diário Estimado do Aparelho:</p>
+                            <p id="estimated-consumption" class="text-xl font-bold text-blue-600 tracking-tight">-- kWh</p>
+                        </div>
+
+                        <p id="form-error" class="text-red-500 text-sm sm:col-span-2" style="display: none;"></p>
+
+                        <div class="sm:col-span-2 flex justify-end space-x-3 mt-1">
+                            <button type="button" class="btn-secondary px-4 py-2 rounded-lg font-semibold shadow-sm" id="cancel-edit-btn" style="display: none;">Cancelar Edição</button>
+                            <button type="submit" class="btn-primary flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-semibold shadow-sm" id="form-submit-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" /></svg>
+                                <span>Adicionar</span>
+                            </button>
+                        </div>
+                     </form>
+                </div>
+
+                <div id="appliance-list-container">
+                    <h4 class="font-semibold text-base mb-2 text-slate-700">Aparelhos no Cômodo</h4>
+                    <div id="appliance-list" class="space-y-2 max-h-52 overflow-y-auto pr-3 -mr-3">
+                        </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="confirm-modal" class="modal fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 invisible opacity-0 z-50">
+        <div class="modal-content bg-white w-full max-w-sm rounded-xl shadow-2xl p-6 transform scale-95">
+            <h3 class="text-lg font-bold text-slate-800 mb-4">Confirmar Ação</h3>
+            <p id="confirm-message" class="text-slate-600 mb-6">Tem certeza?</p>
+            <div class="flex justify-end space-x-3">
+                <button id="confirm-cancel-btn" class="btn-secondary px-4 py-2 rounded-lg font-semibold shadow">Cancelar</button>
+                <button id="confirm-ok-btn" class="btn-danger px-4 py-2 rounded-lg font-semibold shadow">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Estado da aplicação
+        const state = {
+            rooms: {
+                'Sala': [], 'Cozinha': [], 'Quarto 1': [], 'Banheiro': [], 'Quarto 2': [], 'Quarto 3': [], 'Lavanderia': []
+            },
+            currentRoom: null,
+            tariffs: {
+                base: 0.75,
+                verde: 0, amarela: 0.01885, vermelha1: 0.03971, vermelha2: 0.09492
+            },
+            selectedFlag: 'verde',
+            charts: {
+                eletrica: null,
+                energetica: null
+            }
+        };
+
+        // ... (resto do JS idêntico ao anterior)
+        const pages = {
+            dashboard: document.getElementById('dashboard-page'),
+            planta: document.getElementById('planta-page'),
+            dicas: document.getElementById('dicas-page'),
+            matrizes: document.getElementById('matrizes-page')
+        };
+        const navLinks = document.querySelectorAll('.nav-link');
+        const modal = document.getElementById('appliance-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const applianceList = document.getElementById('appliance-list');
+        const applianceForm = document.getElementById('appliance-form');
+        const formTitle = document.getElementById('form-title');
+        const formSubmitBtn = document.getElementById('form-submit-btn');
+        const cancelEditBtn = document.getElementById('cancel-edit-btn');
+        const bandeiraSelect = document.getElementById('bandeira');
+        const tarifaBaseInput = document.getElementById('tarifa-base');
+        const appliancePowerInput = document.getElementById('appliance-power');
+        const applianceTimeInput = document.getElementById('appliance-time');
+        const applianceUnitInput = document.getElementById('appliance-unit');
+        const estimatedConsumptionDisplay = document.getElementById('estimated-consumption');
+        const formError = document.getElementById('form-error');
+        const confirmModal = document.getElementById('confirm-modal');
+        const confirmMessage = document.getElementById('confirm-message');
+        const confirmOkBtn = document.getElementById('confirm-ok-btn');
+        const confirmCancelBtn = document.getElementById('confirm-cancel-btn');
+        let confirmCallback = null;
+
+        function saveState() {
+            try { localStorage.setItem('energiCalcState', JSON.stringify(state)); }
+            catch (e) { console.error("Não foi possível salvar os dados:", e); }
+        }
+
+        function loadState() {
+            try {
+                const savedState = localStorage.getItem('energiCalcState');
+                if (savedState) { Object.assign(state, JSON.parse(savedState)); }
+            } catch (e) { console.error("Não foi possível carregar os dados salvos:", e); }
+        }
+
+        function showPage(pageId) {
+            Object.values(pages).forEach(page => page.style.display = 'none');
+            pages[pageId].style.display = 'block';
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('onclick').includes(pageId)) { link.classList.add('active'); }
+            });
+            document.getElementById('mobile-nav').value = pageId;
+            if (pageId === 'matrizes') { createCharts(); }
+        }
+
+        function openModal(roomKey, displayName) {
+            const titleName = displayName || roomKey;
+            state.currentRoom = roomKey;
+            modalTitle.textContent = `Eletrodomésticos: ${titleName}`;
+            modal.classList.remove('invisible', 'opacity-0');
+            modal.querySelector('.modal-content').classList.remove('scale-95');
+            renderApplianceList();
+            resetForm();
+        }
+
+        function closeModal() {
+            modal.classList.add('invisible', 'opacity-0');
+            modal.querySelector('.modal-content').classList.add('scale-95');
+            state.currentRoom = null;
+        }
+
+        function showConfirmModal(message, onConfirm) {
+            confirmMessage.textContent = message;
+            confirmCallback = onConfirm;
+            confirmModal.classList.remove('invisible', 'opacity-0');
+            confirmModal.querySelector('.modal-content').classList.remove('scale-95');
+        }
+
+        function hideConfirmModal() {
+            confirmModal.classList.add('invisible', 'opacity-0');
+            confirmModal.querySelector('.modal-content').classList.add('scale-95');
+            confirmCallback = null;
+        }
+
+        function addOrUpdateAppliance(event) {
+            event.preventDefault();
+            formError.style.display = 'none';
+            const name = document.getElementById('appliance-name').value;
+            const power = parseFloat(document.getElementById('appliance-power').value);
+            const time = parseFloat(document.getElementById('appliance-time').value);
+            const unit = document.getElementById('appliance-unit').value;
+            const editingIndex = document.getElementById('editing-index').value;
+            if (!name || isNaN(power) || isNaN(time) || power <= 0 || time < 0) {
+                formError.textContent = "Por favor, preencha todos os campos com valores válidos.";
+                formError.style.display = 'block';
+                return;
+            }
+            const appliance = { name, power, time, unit };
+            if (editingIndex !== "") {
+                state.rooms[state.currentRoom][editingIndex] = appliance;
+            } else {
+                state.rooms[state.currentRoom].push(appliance);
+            }
+            renderApplianceList();
+            updateDashboard();
+            resetForm();
+        }
+
+        function editAppliance(index) {
+            const appliance = state.rooms[state.currentRoom][index];
+            document.getElementById('appliance-name').value = appliance.name;
+            document.getElementById('appliance-power').value = appliance.power;
+            document.getElementById('appliance-time').value = appliance.time;
+            document.getElementById('appliance-unit').value = appliance.unit;
+            document.getElementById('editing-index').value = index;
+            formTitle.textContent = "Editar Aparelho";
+            formSubmitBtn.querySelector('span').textContent = "Salvar";
+            cancelEditBtn.style.display = 'inline-flex';
+            document.getElementById('appliance-name').focus();
+            updateEstimatedConsumption();
+        }
+
+        function deleteAppliance(index) {
+            showConfirmModal("Tem certeza que deseja remover este aparelho?", () => {
+                state.rooms[state.currentRoom].splice(index, 1);
+                renderApplianceList();
+                updateDashboard();
+            });
+        }
+        
+        function resetForm() {
+            applianceForm.reset();
+            formError.style.display = 'none';
+            document.getElementById('editing-index').value = "";
+            formTitle.textContent = "Adicionar Novo Aparelho";
+            formSubmitBtn.querySelector('span').textContent = "Adicionar";
+            cancelEditBtn.style.display = 'none';
+            updateEstimatedConsumption();
+        }
+
+        function updateDashboard() {
+            let totalDailyKwh = 0;
+            for (const roomName in state.rooms) {
+                let roomDailyKwh = 0;
+                const appliances = state.rooms[roomName];
+                if (appliances) {
+                    appliances.forEach(app => {
+                        let hoursPerDay = app.unit === 'minutos' ? app.time / 60 : app.time;
+                        roomDailyKwh += (app.power * hoursPerDay) / 1000;
+                    });
+                }
+                totalDailyKwh += roomDailyKwh;
+                const roomId = roomName.toLowerCase().replace(/ /g, '-');
+                const roomConsumptionEl = document.getElementById(`consumo-${roomId}`);
+                if (roomConsumptionEl) {
+                    roomConsumptionEl.textContent = `${roomDailyKwh.toFixed(3)} kWh/dia`;
+                }
+            }
+            state.tariffs.base = parseFloat(tarifaBaseInput.value) || 0;
+            state.selectedFlag = bandeiraSelect.value;
+            const currentTariff = state.tariffs.base + state.tariffs[state.selectedFlag];
+            const totalDailyReais = totalDailyKwh * currentTariff;
+            document.getElementById('total-kwh').textContent = `${totalDailyKwh.toFixed(3)} kWh`;
+            document.getElementById('total-reais').textContent = `R$ ${totalDailyReais.toFixed(2)}`;
+            saveState();
+        }
+        
+        function updateEstimatedConsumption() {
+            const power = parseFloat(appliancePowerInput.value);
+            const time = parseFloat(applianceTimeInput.value);
+            const unit = applianceUnitInput.value;
+            if (!isNaN(power) && !isNaN(time) && power > 0 && time >= 0) {
+                let hoursPerDay = unit === 'minutos' ? time / 60 : time;
+                const dailyKwh = (power * hoursPerDay) / 1000;
+                estimatedConsumptionDisplay.textContent = `${dailyKwh.toFixed(3)} kWh`;
+            } else {
+                estimatedConsumptionDisplay.textContent = '-- kWh';
+            }
+        }
+
+        function renderApplianceList() {
+            applianceList.innerHTML = '';
+            const appliances = state.rooms[state.currentRoom];
+            if (appliances.length === 0) {
+                applianceList.innerHTML = '<div class="text-center text-slate-500 py-4">Nenhum aparelho adicionado.</div>';
+                return;
+            }
+            appliances.forEach((app, index) => {
+                let hoursPerDay = app.unit === 'minutos' ? app.time / 60 : app.time;
+                const dailyConsumption = ((app.power * hoursPerDay) / 1000).toFixed(3);
+                const item = document.createElement('div');
+                item.className = 'bg-white p-3 rounded-lg border border-slate-200 flex items-center justify-between transition-shadow hover:shadow-md';
+                item.innerHTML = `
+                    <div class="flex-grow">
+                        <p class="font-semibold text-slate-800">${app.name}</p>
+                        <p class="text-sm text-slate-500">
+                            ${app.power}W | ${app.time} ${app.unit}/dia | 
+                            <strong class="text-blue-600">${dailyConsumption} kWh/dia</strong>
+                        </p>
+                    </div>
+                    <div class="flex-shrink-0 flex items-center space-x-2 ml-4">
+                        <button onclick="editAppliance(${index})" class="text-sm font-semibold text-blue-700 bg-blue-100 hover:bg-blue-200 px-3 py-1 rounded-full transition-colors">Editar</button>
+                        <button onclick="deleteAppliance(${index})" class="text-sm font-semibold text-red-700 bg-red-100 hover:bg-red-200 px-3 py-1 rounded-full transition-colors">Excluir</button>
+                    </div>
+                `;
+                applianceList.appendChild(item);
+            });
+        }
+        
+        function createCharts() {
+            if (state.charts.eletrica) state.charts.eletrica.destroy();
+            createMatrizEletricaChart();
+            if (state.charts.energetica) state.charts.energetica.destroy();
+            createMatrizEnergeticaChart();
+        }
+
+        function createMatrizEletricaChart() {
+            const ctx = document.getElementById('matrizEletricaChart').getContext('2d');
+            state.charts.eletrica = new Chart(ctx, {
+                type: 'pie', data: {
+                    labels: ['Hidráulica', 'Eólica', 'Solar', 'Gás Natural', 'Bagaço de Cana', 'Outras'],
+                    datasets: [{ label: 'Matriz Elétrica (%)', data: [55.3, 14.1, 9.3, 6.3, 4.9, 10.1], backgroundColor: ['#0ea5e9', '#67e8f9', '#facc15', '#a3a3a3', '#16a34a', '#f97316'], borderColor: '#f1f5f9', borderWidth: 2 }]
+                }, options: { responsive: true, plugins: { legend: { position: 'top' }, tooltip: { callbacks: { label: (c) => `${c.label}: ${c.raw}%` } } } }
+            });
+        }
+        
+        function createMatrizEnergeticaChart() {
+            const ctx = document.getElementById('matrizEnergeticaChart').getContext('2d');
+            state.charts.energetica = new Chart(ctx, {
+                type: 'pie', data: {
+                    labels: ['Petróleo e Derivados', 'Derivados de Cana', 'Hidráulica', 'Gás Natural', 'Lenha e Carvão Veg.', 'Outras Renováveis', 'Eólica e Solar', 'Carvão Mineral', 'Outras'],
+                    datasets: [{ label: 'Matriz Energética (%)', data: [34.0, 16.0, 10.7, 10.5, 7.8, 7.5, 5.0, 4.5, 4.0], backgroundColor: ['#78716c', '#4d7c0f', '#0ea5e9', '#a3a3a3', '#7c2d12', '#16a34a', '#facc15', '#171717', '#f97316'], borderColor: '#f1f5f9', borderWidth: 2 }]
+                }, options: { responsive: true, plugins: { legend: { position: 'top' }, tooltip: { callbacks: { label: (c) => `${c.label}: ${c.raw}%` } } } }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            tarifaBaseInput.value = state.tariffs.base;
+            bandeiraSelect.value = state.selectedFlag;
+            document.querySelector('.nav-link[onclick*="dashboard"]').classList.add('active');
+            showPage('dashboard');
+            updateDashboard();
+            applianceForm.addEventListener('submit', addOrUpdateAppliance);
+            cancelEditBtn.addEventListener('click', resetForm);
+            [bandeiraSelect, tarifaBaseInput].forEach(el => el.addEventListener('change', updateDashboard));
+            [appliancePowerInput, applianceTimeInput, applianceUnitInput].forEach(el => el.addEventListener('input', updateEstimatedConsumption));
+            confirmOkBtn.addEventListener('click', () => {
+                if (confirmCallback) { confirmCallback(); }
+                hideConfirmModal();
+            });
+            confirmCancelBtn.addEventListener('click', hideConfirmModal);
+        });
+    </script>
+</body>
+</html>
